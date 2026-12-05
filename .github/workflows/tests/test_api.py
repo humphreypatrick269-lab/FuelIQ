@@ -343,3 +343,27 @@ def test_dashboard_returns_empty_metrics_when_no_real_records_exist(client: Test
     assert body["monthly"] == []
     assert body["forecast"]["projected_fuel_litres"] is None
     assert body["consumption_alerts"] == []
+
+def test_session_cookie_is_secure_for_https_requests(tmp_path) -> None:
+    database_url = f"sqlite:///{tmp_path / 'fueliq-https-test.db'}"
+    engine = build_engine(database_url)
+    Base.metadata.create_all(engine)
+    engine.dispose()
+    app = create_app(database_url)
+
+    with TestClient(app, base_url="https://testserver") as secure_client:
+        response = secure_client.post("/api/auth/signup", json={
+            "full_name": "HTTPS Test Owner",
+            "company_name": "Secure Test Fleet",
+            "email": "https-owner@example.com",
+            "password": "secure-test-password",
+        })
+        assert response.status_code == 201
+        cookie_header = response.headers.get("set-cookie", "")
+        assert "HttpOnly" in cookie_header
+        assert "SameSite=lax" in cookie_header
+        assert "Secure" in cookie_header
+
+        logout = secure_client.post("/api/auth/logout")
+        assert logout.status_code == 204
+        assert "Secure" in logout.headers.get("set-cookie", "")
