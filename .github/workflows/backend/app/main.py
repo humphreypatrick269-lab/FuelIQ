@@ -185,7 +185,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
             value=issue_session(user.id, request.app.state.settings),
             max_age=SESSION_MAX_AGE,
             httponly=True,
-            secure=request.app.state.settings.cookie_secure,
+            secure=(request.url.scheme == "https" or request.app.state.settings.cookie_secure),
             samesite="lax",
             path="/",
         )
@@ -281,7 +281,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
             key=SESSION_COOKIE,
             path="/",
             httponly=True,
-            secure=request.app.state.settings.cookie_secure,
+            secure=(request.url.scheme == "https" or request.app.state.settings.cookie_secure),
             samesite="lax",
         )
         return response
