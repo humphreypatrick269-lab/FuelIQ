@@ -1181,7 +1181,7 @@ async function initializeWorkspace() {
     updateCalculatorUnits();
     document.querySelector("#purchase-date").value = localDateTimeValue();
     document.querySelector("#trip-started-at").value = localDateTimeValue();
-    setApiStatus("Connecting to local database…", "connecting");
+    setApiStatus("Connecting to FuelIQ…", "connecting");
 
     try {
         const [health, company] = await Promise.all([
@@ -1224,9 +1224,9 @@ async function initializeWorkspace() {
             setApiStatus("Database status requires attention", "offline");
         }
     } catch (error) {
-        setApiStatus("Local API unavailable", "offline");
+        setApiStatus("FuelIQ API unavailable", "offline");
         setMessage("#dashboard-error", `FuelIQ could not connect to its backend: ${error.message}`);
-        document.querySelector("#filter-note").textContent = "No database connection";
+        document.querySelector("#filter-note").textContent = "No connection";
         renderEmptyTable("#vehicle-list", 5, "Could not load vehicles. Check the API connection.");
         renderEmptyTable("#purchase-history", 6, "Could not load purchases. Check the API connection.");
         throw error;
