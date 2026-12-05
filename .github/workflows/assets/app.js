@@ -30,38 +30,89 @@ function escapeHtml(value) {
 }
 
 function displayNumber(value, formatter = numberFormat) {
-    return value === null || value === undefined ? "—" : formatter.format(Number(value));
+    if (value === null || value === undefined || value === "") {
+        return "—";
+    }
+    const numericValue = Number(value);
+    return Number.isFinite(numericValue) ? formatter.format(numericValue) : "—";
 }
 
 function formatCurrency(value, compact = false) {
-    if (value === null || value === undefined) {
+    if (value === null || value === undefined || value === "") {
+        return "—";
+    }
+    const numericValue = Number(value);
+    if (!Number.isFinite(numericValue)) {
         return "—";
     }
     const formatter = compact ? state.compactCurrencyFormat : state.currencyFormat;
-    return formatter ? formatter.format(Number(value)) : displayNumber(value);
+    return formatter ? formatter.format(numericValue) : displayNumber(numericValue);
 }
 
 function formatDate(value) {
     if (!value) {
         return "—";
     }
-    return dateFormat.format(new Date(value));
+    const parsedDate = new Date(value);
+    if (!Number.isFinite(parsedDate.getTime())) {
+        return "—";
+    }
+    return dateFormat.format(parsedDate);
 }
 
 async function apiRequest(path, options = {}) {
-    const response = await fetch(path, {
-        ...options,
-        headers: {
-            ...(options.body ? { "Content-Type": "application/json" } : {}),
-            ...options.headers,
-        },
-    });
-    const payload = response.status === 204 ? null : await response.json();
+    let response;
+    try {
+        response = await fetch(path, {
+            ...options,
+            credentials: "same-origin",
+            headers: {
+                ...(options.body ? { "Content-Type": "application/json" } : {}),
+                ...options.headers,
+            },
+        });
+    } catch (cause) {
+        const error = new Error(
+            "FuelIQ could not reach the server. Check your connection and try again."
+        );
+        error.cause = cause;
+        throw error;
+    }
+
+    let payload = null;
+    if (response.status !== 204) {
+        const contentType = response.headers.get("content-type") || "";
+        if (contentType.toLowerCase().includes("json")) {
+            try {
+                payload = await response.json();
+            } catch (cause) {
+                const error = new Error(
+                    `The server returned an invalid JSON response (HTTP ${response.status}).`
+                );
+                error.status = response.status;
+                error.cause = cause;
+                throw error;
+            }
+        } else {
+            const bodyText = await response.text();
+            if (response.ok) {
+                const error = new Error(
+                    "FuelIQ expected a JSON response but received a web page. Check that the API route is deployed correctly."
+                );
+                error.status = response.status;
+                throw error;
+            }
+            payload = {
+                detail: bodyText.trim().slice(0, 240) ||
+                    `Request failed with status ${response.status}.`,
+            };
+        }
+    }
 
     if (!response.ok) {
-        const detail = Array.isArray(payload.detail)
+        const detail = Array.isArray(payload?.detail)
             ? payload.detail.map((item) => item.msg).join("; ")
-            : payload.detail;
+            : payload?.detail;
         const error = new Error(detail || `Request failed with status ${response.status}.`);
         error.status = response.status;
         throw error;
@@ -1130,7 +1181,7 @@ async function initializeWorkspace() {
     updateCalculatorUnits();
     document.querySelector("#purchase-date").value = localDateTimeValue();
     document.querySelector("#trip-started-at").value = localDateTimeValue();
-    setApiStatus("Connecting to local database…", "connecting");
+    setApiStatus("Connecting to FuelIQ…", "connecting");
 
     try {
         const [health, company] = await Promise.all([
@@ -1173,9 +1224,9 @@ async function initializeWorkspace() {
             setApiStatus("Database status requires attention", "offline");
         }
     } catch (error) {
-        setApiStatus("Local API unavailable", "offline");
+        setApiStatus("FuelIQ API unavailable", "offline");
         setMessage("#dashboard-error", `FuelIQ could not connect to its backend: ${error.message}`);
-        document.querySelector("#filter-note").textContent = "No database connection";
+        document.querySelector("#filter-note").textContent = "No connection";
         renderEmptyTable("#vehicle-list", 5, "Could not load vehicles. Check the API connection.");
         renderEmptyTable("#purchase-history", 6, "Could not load purchases. Check the API connection.");
         throw error;
