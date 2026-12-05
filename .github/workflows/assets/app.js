@@ -82,7 +82,7 @@ async function apiRequest(path, options = {}) {
     let payload = null;
     if (response.status !== 204) {
         const contentType = response.headers.get("content-type") || "";
-        if (contentType.toLowerCase().includes("application/json")) {
+        if (contentType.toLowerCase().includes("json")) {
             try {
                 payload = await response.json();
             } catch (cause) {
