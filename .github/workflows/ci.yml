@@ -1,0 +1,42 @@
+name: FuelIQ quality checks
+
+on:
+  push:
+    branches: ["main", "modernize/fueliq-ui"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .github/workflows
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Install project dependencies
+        run: uv sync --extra dev
+
+      - name: Run backend tests
+        run: uv run pytest -q
+
+      - name: Check frontend JavaScript syntax
+        run: node --check assets/app.js
